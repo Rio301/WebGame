@@ -1080,7 +1080,7 @@ MonoBehaviour:
   baseFallSpeed: 2.9
   fallAcceleration: 0.045
   fallRandom: 1.45
-  starPrefab: {fileID: 0}
+  starPrefab: {fileID: 3341461031374895474, guid: ac02b1f83e97f22499d78c920955285f, type: 3}
   meteorPrefab: {fileID: 3341461031374895474, guid: cdcef651c0bbc1645b5d928bd089c1b1, type: 3}
   spawnHalfWidth: 8.3
   spawnY: 5.6
