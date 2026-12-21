@@ -5,9 +5,11 @@ using UnityEngine.EventSystems;
 public class HoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
 {
     public bool isLeft = true;
+    public bool forMeteorBlocker;   // centang di tombol milik Player 2
 
-    public static bool LeftHeld { get; private set; }
-    public static bool RightHeld { get; private set; }
+    static readonly bool[,] held = new bool[2, 2];   // [pemain, arah]
+
+    public static bool IsHeld(bool blocker, bool left) => held[blocker ? 1 : 0, left ? 0 : 1];
 
     public void OnPointerDown(PointerEventData eventData) { Set(true); }
     public void OnPointerUp(PointerEventData eventData) { Set(false); }
@@ -15,9 +17,8 @@ public class HoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
     public void OnPointerCancel(PointerEventData eventData) { Set(false); }
     void OnDisable() { Set(false); }
 
-    void Set(bool held)
+    void Set(bool value)
     {
-        if (isLeft) LeftHeld = held;
-        else RightHeld = held;
+        held[forMeteorBlocker ? 1 : 0, isLeft ? 0 : 1] = value;
     }
 }

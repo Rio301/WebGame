@@ -6,16 +6,31 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
-    
+
     // ... sisanya tetap
 
     [Header("CONFIG (sama dengan game.js)")]
     public float duration = 60f;
     public float playerSpeed = 9.5f;
-    public float spawnEvery = 0.6f;
-    [Range(0f, 1f)]
-    public float meteorChance = 0.24f;
     public int starScore = 10;
+
+    [System.Serializable]
+    public class Difficulty
+    {
+        public string name;
+        public float spawnEvery;
+        [Range(0f, 1f)] public float meteorChance;
+        public float fallMultiplier;
+    }
+
+    [Header("Tingkat kesulitan (0 Mudah, 1 Normal, 2 Sulit)")]
+    public Difficulty[] difficulties =
+    {
+        new Difficulty { name = "Mudah",  spawnEvery = 0.8f,  meteorChance = 0.16f, fallMultiplier = 0.8f },
+        new Difficulty { name = "Normal", spawnEvery = 0.6f,  meteorChance = 0.24f, fallMultiplier = 1f },
+        new Difficulty { name = "Sulit",  spawnEvery = 0.42f, meteorChance = 0.34f, fallMultiplier = 1.3f },
+    };
+    public GameObject difficultyUI;   // Dropdown pilihan, disembunyikan saat bermain
 
     [Header("Kecepatan jatuh (unit/detik)")]
     public float baseFallSpeed = 2.9f;
@@ -31,7 +46,7 @@ public class GameManager : MonoBehaviour
     [Header("UI (TextMeshPro)")]
     public GameObject startButton;   // <- tambah ini (objek tombol Mulai)
     public TMP_Text scoreText;
-    
+
     public TMP_Text livesText;
     public TMP_Text timeText;
     public TMP_Text statusText;
@@ -41,6 +56,10 @@ public class GameManager : MonoBehaviour
     public TMP_Text messageBody;
 
     public bool IsRunning { get; private set; }
+    public bool IsPaused { get; private set; }
+
+    int difficultyIndex = 1;   // Normal
+    Difficulty Current => difficulties[difficultyIndex];
 
     int score;
     int lives = 3;
@@ -57,11 +76,17 @@ public class GameManager : MonoBehaviour
         Instance = this;
     }
 
+    void OnDestroy()
+    {
+        Time.timeScale = 1f;   // timeScale tidak ikut reset saat ganti scene
+    }
+
     void Start()
     {
+        Time.timeScale = 1f;
         UpdateHud();
         ShowMessage("Siap menangkap bintang?", "Klik Mulai permainan");
-        
+
     }
 
     void Update()
@@ -74,12 +99,15 @@ public class GameManager : MonoBehaviour
             StartGame();
         }
 
-        if (!IsRunning) return;
+        if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame))
+            TogglePause();
+
+        if (!IsRunning || IsPaused) return;
 
         elapsed += Time.deltaTime;
         spawnTimer += Time.deltaTime;
 
-        if (spawnTimer >= spawnEvery)
+        if (spawnTimer >= Current.spawnEvery)
         {
             spawnTimer = 0f;
             Spawn();
@@ -93,21 +121,41 @@ public class GameManager : MonoBehaviour
 
     void Spawn()
     {
-        bool isMeteor = Random.value < meteorChance;
+        bool isMeteor = Random.value < Current.meteorChance;
         FallingItem prefab = isMeteor ? meteorPrefab : starPrefab;
         if (prefab == null) return;
 
         Vector3 pos = new Vector3(Random.Range(-spawnHalfWidth, spawnHalfWidth), spawnY, 0f);
         FallingItem item = Instantiate(prefab, pos, Quaternion.identity);
-        item.fallSpeed = baseFallSpeed + elapsed * fallAcceleration + Random.value * fallRandom;
+        item.fallSpeed = (baseFallSpeed + elapsed * fallAcceleration + Random.value * fallRandom) * Current.fallMultiplier;
     }
 
-    public void Catch(FallingItem item)
+    // Hubungkan ke Dropdown > On Value Changed (bagian Dynamic int)
+    public void SetDifficulty(int index)
+    {
+        if (IsRunning) return;
+        difficultyIndex = Mathf.Clamp(index, 0, difficulties.Length - 1);
+    }
+
+    // Dipanggil juga oleh tombol Pause di layar
+    public void TogglePause()
+    {
+        if (!IsRunning) return;
+
+        IsPaused = !IsPaused;
+        Time.timeScale = IsPaused ? 0f : 1f;
+
+        if (IsPaused) ShowMessage("Jeda", "Tekan P / Esc untuk lanjut");
+        else if (messagePanel != null) messagePanel.SetActive(false);
+    }
+
+    // blocked = meteor ditahan pemain penahan
+    public void Catch(FallingItem item, bool blocked)
     {
         if (!IsRunning || item == null) return;
 
-        if (item.isMeteor) lives--;
-        else score += starScore;
+        if (!item.isMeteor) score += starScore;
+        else if (!blocked) lives--;
 
         Destroy(item.gameObject);
         UpdateHud();
@@ -118,13 +166,11 @@ public class GameManager : MonoBehaviour
 
     public void StartGame()
     {
-        
+        IsPaused = false;
+        Time.timeScale = 1f;
 
         foreach (FallingItem item in FindObjectsByType<FallingItem>(FindObjectsSortMode.None))
             Destroy(item.gameObject);
-
-        IsRunning = true;
-
 
         score = 0;
         lives = 3;
@@ -133,9 +179,10 @@ public class GameManager : MonoBehaviour
         IsRunning = true;
 
         if (startButton != null) startButton.SetActive(false);
+        if (difficultyUI != null) difficultyUI.SetActive(false);
         if (messagePanel != null) messagePanel.SetActive(false);
         if (startButtonLabel != null) startButtonLabel.text = "Mulai ulang";
-        SetStatus("Permainan berlangsung. Tangkap bintang kuning!");
+        SetStatus("Level " + Current.name + ". Tangkap bintang kuning!");
         UpdateHud();
     }
 
@@ -143,6 +190,7 @@ public class GameManager : MonoBehaviour
     {
         IsRunning = false;
         if (startButton != null) startButton.SetActive(true);
+        if (difficultyUI != null) difficultyUI.SetActive(true);
         ShowMessage("Permainan selesai", "Skor akhir: " + score);
         SetStatus("Selesai! Skor akhir " + score + ". Tekan Mulai ulang untuk mencoba lagi.");
         UpdateHud();

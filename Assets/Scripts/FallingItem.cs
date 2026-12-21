@@ -29,17 +29,25 @@ public class FallingItem : MonoBehaviour
 
     void Update()
     {
-        if (transform.position.y < destroyBelowY)
-            Destroy(gameObject);
+        if (transform.position.y >= destroyBelowY) return;
+
+        // meteor yang lolos sampai bawah mengurangi nyawa
+        if (isMeteor && !caught && GameManager.Instance != null)
+        {
+            caught = true;
+            GameManager.Instance.Catch(this, false);
+        }
+        Destroy(gameObject);
     }
 
     void OnTriggerEnter2D(Collider2D other)
     {
         if (caught) return;
-        if (other.CompareTag("Player") && GameManager.Instance != null)
-        {
-            caught = true;
-            GameManager.Instance.Catch(this);
-        }
+        PlayerController player = other.GetComponentInParent<PlayerController>();
+        if (player == null || GameManager.Instance == null) return;
+        if (player.isMeteorBlocker && !isMeteor) return;   // bintang menembus penahan
+
+        caught = true;
+        GameManager.Instance.Catch(this, player.isMeteorBlocker);
     }
 }

@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerController : MonoBehaviour
 {
+    public bool isMeteorBlocker;   // centang di Player 2
     public float minX = -8f;
     public float maxX = 8f;
 
@@ -23,17 +24,16 @@ public class PlayerController : MonoBehaviour
         Keyboard kb = Keyboard.current;
         if (kb != null)
         {
-            bool left = (kb.leftArrowKey != null && kb.leftArrowKey.isPressed) ||
-                        (kb.aKey != null && kb.aKey.isPressed);
-            bool right = (kb.rightArrowKey != null && kb.rightArrowKey.isPressed) ||
-                         (kb.dKey != null && kb.dKey.isPressed);
+            // Player 1: A/D, Player 2: panah kiri/kanan
+            bool left = isMeteorBlocker ? kb.leftArrowKey.isPressed : kb.aKey.isPressed;
+            bool right = isMeteorBlocker ? kb.rightArrowKey.isPressed : kb.dKey.isPressed;
 
             if (left) dir -= 1f;
             if (right) dir += 1f;
         }
 
-        if (HoldButton.LeftHeld) dir -= 1f;
-        if (HoldButton.RightHeld) dir += 1f;
+        if (HoldButton.IsHeld(isMeteorBlocker, true)) dir -= 1f;
+        if (HoldButton.IsHeld(isMeteorBlocker, false)) dir += 1f;
 
         direction = Mathf.Clamp(dir, -1f, 1f);
     }
